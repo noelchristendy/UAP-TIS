@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WowoClean Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+        <div class="container">
+            <a class="navbar-brand" href="#">WowoClean</a>
+            <div class="d-flex">
+                <span class="badge bg-primary fs-5">Total Muatan: <span id="totalMuatan">0</span> Kg</span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="row">
+            <div class="col-md-4 mb-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">Registrasi Kontainer Baru</h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="containerForm">
+                            <div class="mb-3">
+                                <label class="form-label">Container ID</label>
+                                <input type="text" id="container_id" class="form-control" placeholder="Cth: GD12345">
+                                <small class="text-danger" id="err_container_id"></small>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Waste Type</label>
+                                <select id="waste_type" class="form-select">
+                                    <option value="Plastic">Plastic</option>
+                                    <option value="Chemical">Chemical</option>
+                                    <option value="Metal">Metal</option>
+                                    <option value="Organic">Organic</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Weight (Kg)</label>
+                                <input type="number" id="weight_kg" class="form-control" placeholder="10 - 5000">
+                                <small class="text-danger" id="err_weight_kg"></small>
+                            </div>
+                            <button type="submit" class="btn btn-success w-100">Simpan Data</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card shadow-sm mt-3">
+                    <div class="card-body">
+                        <h6>Filter Pencarian</h6>
+                        <input type="text" id="filter_type" class="form-control mb-2" placeholder="Cari by Type (ex: Plastic)">
+                        <input type="number" id="filter_min_weight" class="form-control mb-2" placeholder="Min Weight">
+                        <button onclick="applyFilter()" class="btn btn-secondary btn-sm w-100">Terapkan Filter</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-8">
+                <div class="row" id="containerList">
+                    </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="app.js"></script>
+</body>
+</html>
