@@ -1,16 +1,56 @@
-// Konfigurasi dasar API
 const api = axios.create({
-    baseURL: 'http://localhost:8000/api', // Sesuaikan URL dengan artisan serve Anda
+    baseURL: 'http://localhost:8000/api/v1', 
     headers: {
         'Accept': 'application/json',
         'Content-Type': 'application/json'
     }
 });
 
-// Render List & Kalkulasi
+// Otomatis pasang token JWT ke setiap request
+api.interceptors.request.use(config => {
+    const token = localStorage.getItem('jwt_token');
+    if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+});
+
+function checkAuth() {
+    if (localStorage.getItem('jwt_token')) {
+        document.getElementById('loginPage').style.display = 'none';
+        document.getElementById('dashboardPage').style.display = 'block';
+        fetchContainers();
+    } else {
+        document.getElementById('loginPage').style.display = 'block';
+        document.getElementById('dashboardPage').style.display = 'none';
+    }
+}
+
+// Proses Login
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+        const res = await api.post('/login', {
+            email: document.getElementById('email').value,
+            password: document.getElementById('password').value
+        });
+        localStorage.setItem('jwt_token', res.data.authorization.token);
+        alert('Login Sukses!');
+        checkAuth();
+    } catch (err) {
+        alert('Login Gagal, cek email dan password.');
+    }
+});
+
+function logout() {
+    localStorage.removeItem('jwt_token');
+    checkAuth();
+}
+
+// Ambil Data via Gateway
 async function fetchContainers(query = '') {
     try {
-        const response = await api.get(`/containers${query}`);
+        const response = await api.get(`/gateway/containers${query}`);
         const data = response.data;
         
         let totalWeight = 0;
@@ -18,9 +58,7 @@ async function fetchContainers(query = '') {
 
         data.forEach(item => {
             totalWeight += parseFloat(item.weight_kg);
-
             const badgeStatus = item.status === 'Active' ? 'bg-success' : 'bg-secondary';
-            
             html += `
                 <div class="col-md-6 mb-3">
                     <div class="card shadow-sm h-100">
@@ -43,35 +81,17 @@ async function fetchContainers(query = '') {
                 </div>
             `;
         });
-
         document.getElementById('containerList').innerHTML = html;
         document.getElementById('totalMuatan').innerText = totalWeight;
-        
     } catch (error) {
-        console.error("Gagal memuat data:", error);
+        console.error("Gagal memuat data", error);
     }
 }
 
-// Fitur Filter
-function applyFilter() {
-    const type = document.getElementById('filter_type').value;
-    const minWeight = document.getElementById('filter_min_weight').value;
-    let query = '/search?';
-    
-    if(type) query += `type=${type}&`;
-    if(minWeight) query += `min_weight=${minWeight}`;
-
-    fetchContainers(query);
-}
-
-// Submit Form
+// Tambah Data via Gateway (Admin Only)
 document.getElementById('containerForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     
-    // Clear previous errors
-    document.getElementById('err_container_id').innerText = '';
-    document.getElementById('err_weight_kg').innerText = '';
-
     const payload = {
         container_id: document.getElementById('container_id').value,
         waste_type: document.getElementById('waste_type').value,
@@ -79,54 +99,47 @@ document.getElementById('containerForm').addEventListener('submit', async functi
     };
 
     try {
-        const res = await api.post('/containers', payload);
+        await api.post('/gateway/containers', payload);
         alert('Berhasil ditambah!');
         fetchContainers(); 
         this.reset();
     } catch (error) {
-        if (error.response && error.response.status === 422) {
-            const errors = error.response.data.errors;
-            if (errors.container_id) document.getElementById('err_container_id').innerText = errors.container_id[0];
-            if (errors.weight_kg) document.getElementById('err_weight_kg').innerText = errors.weight_kg[0];
+        if (error.response && error.response.status === 403) {
+            alert('403 Forbidden: Hanya Admin yang boleh menambah data.');
         } else {
-            alert('Gagal menyimpan data.');
-            console.error(error);
+            alert('Gagal menyimpan data atau validasi gagal.');
         }
     }
 });
 
-// Update Patch
 async function archiveContainer(id) {
-    if (confirm(`Yakin ingin mengarsipkan kontainer ${id}?`)) {
+    if (confirm(`Arsipkan ${id}?`)) {
         try {
-            await api.patch(`/containers/${id}/archive`);
+            await api.patch(`/gateway/containers/${id}/archive`);
             fetchContainers(); 
         } catch (error) {
-            alert('Gagal mengarsipkan data.');
+            if (error.response?.status === 403) alert('403 Forbidden: Hanya Admin.');
         }
     }
 }
 
-// Delete Data
 async function deleteContainer(id) {
-    if (confirm(`Peringatan! Yakin ingin menghapus kontainer ${id} secara permanen?`)) {
+    if (confirm(`Hapus ${id}?`)) {
         try {
-            await api.delete(`/containers/${id}`);
+            await api.delete(`/gateway/containers/${id}`);
             fetchContainers();
         } catch (error) {
-            alert('Gagal menghapus data.');
+            if (error.response?.status === 403) alert('403 Forbidden: Hanya Admin.');
         }
     }
 }
 
-// Fitur Tambahan Cek Logs
 async function cekLogs(id) {
     try {
-        const response = await api.get(`/containers/${id}/logs`);
-        const logs = response.data;
+        const response = await api.get(`/gateway/containers/${id}/logs`);
         let msg = `LOGS UNTUK ${id}:\n\n`;
-        logs.forEach(log => {
-            msg += `- [${log.timestamp}] ${log.location}: ${log.description}\n`;
+        response.data.forEach(log => {
+            msg += `- [${new Date(log.created_at).toLocaleString()}] ${log.location}: ${log.description}\n`;
         });
         alert(msg);
     } catch (error) {
@@ -134,5 +147,4 @@ async function cekLogs(id) {
     }
 }
 
-// Init fetch
-fetchContainers();
+checkAuth();
